@@ -1,0 +1,25 @@
+@page "/"
+@using EventEase.Services
+@inject AttendanceService Attendance
+
+<PageTitle>EventEase</PageTitle>
+
+<h1>EventEase</h1>
+<p class="lead">Registro de participantes y control de asistencia para eventos.</p>
+
+<a class="btn btn-primary mb-4" href="registro">Registrarme en un evento</a>
+
+<h2 class="h5">Próximos eventos</h2>
+<ul class="list-group" style="max-width: 40rem;">
+    @foreach (var e in Attendance.Events)
+    {
+        var stats = Attendance.StatsFor(e.Id);
+        <li class="list-group-item d-flex justify-content-between">
+            <span>
+                <strong>@e.Nombre</strong><br />
+                <small class="text-secondary">@e.Fecha.ToString("dd/MM/yyyy") · @e.Lugar</small>
+            </span>
+            <span class="text-secondary">@stats.Registrados / @e.Cupo</span>
+        </li>
+    }
+</ul>

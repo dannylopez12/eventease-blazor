@@ -1,0 +1,123 @@
+@page "/asistencia"
+@using EventEase.Services
+@implements IDisposable
+@inject AttendanceService Tracker
+@inject SessionState Session
+
+<PageTitle>Asistencia | EventEase</PageTitle>
+
+<h1>Rastreador de asistencia</h1>
+
+@if (!Session.IsAuthenticated)
+{
+    <div class="alert alert-warning" role="alert">
+        Necesita una sesión activa. <a href="registro" class="alert-link">Regístrese primero</a>.
+    </div>
+}
+else
+{
+    <div class="mb-3" style="max-width: 32rem;">
+        <label class="form-label" for="evento-filtro">Evento</label>
+        <select id="evento-filtro" class="form-select" @bind="_eventoId">
+            @foreach (var e in Tracker.Events)
+            {
+                <option value="@e.Id">@e.Nombre (@e.Fecha.ToString("dd/MM/yyyy"))</option>
+            }
+        </select>
+    </div>
+
+    var stats = Tracker.StatsFor(_eventoId);
+    var registros = Tracker.RecordsFor(_eventoId);
+
+    <div class="d-flex gap-3 flex-wrap mb-4">
+        <div class="card p-3"><strong>@stats.Registrados</strong><div>Registrados</div></div>
+        <div class="card p-3"><strong>@stats.Presentes</strong><div>Presentes</div></div>
+        <div class="card p-3"><strong>@stats.Retirados</strong><div>Ya salieron</div></div>
+        <div class="card p-3"><strong>@stats.PorcentajeAsistencia%</strong><div>Participación</div></div>
+    </div>
+
+    @if (registros.Count == 0)
+    {
+        <p class="text-secondary">Aún no hay personas registradas en este evento.</p>
+    }
+    else
+    {
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Asistente</th>
+                    <th>Correo</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in registros)
+                {
+                    <tr @key="r.Attendee.Id">
+                        <td>@r.Attendee.Nombre</td>
+                        <td>@r.Attendee.Email</td>
+                        <td>
+                            @if (r.CheckedOutAt is not null)
+                            {
+                                <span class="badge text-bg-secondary">Salió</span>
+                            }
+                            else if (r.IsPresent)
+                            {
+                                <span class="badge text-bg-success">Presente</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-light text-dark">Pendiente</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            @if (r.CheckedInAt is null)
+                            {
+                                <button class="btn btn-sm btn-primary" @onclick="() => CheckInAsync(r.Attendee.Id)">Check-in</button>
+                            }
+                            else if (r.CheckedOutAt is null)
+                            {
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => CheckOutAsync(r.Attendee.Id)">Check-out</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private string _eventoId = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _eventoId = Tracker.Events[0].Id;
+        Tracker.OnChange += StateHasChanged;
+        Session.OnChange += StateHasChanged;
+    }
+
+    private async Task CheckInAsync(string id)
+    {
+        if (Tracker.CheckIn(id)) await PersistAsync();
+    }
+
+    private async Task CheckOutAsync(string id)
+    {
+        if (Tracker.CheckOut(id)) await PersistAsync();
+    }
+
+    // Cada acción renueva la sesión para que no caduque durante el evento.
+    private async Task PersistAsync()
+    {
+        await Tracker.SaveAsync();
+        await Session.TouchAsync();
+    }
+
+    public void Dispose()
+    {
+        Tracker.OnChange -= StateHasChanged;
+        Session.OnChange -= StateHasChanged;
+    }
+}

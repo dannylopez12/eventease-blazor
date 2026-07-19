@@ -1,0 +1,41 @@
+@inherits LayoutComponentBase
+@using EventEase.Services
+@implements IDisposable
+@inject SessionState Session
+@inject AttendanceService Attendance
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 d-flex justify-content-end align-items-center gap-3">
+            @if (Session.Current is { } user)
+            {
+                <span class="text-secondary">Sesión: <strong>@user.Nombre</strong></span>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="Session.SignOutAsync">Cerrar sesión</button>
+            }
+            else
+            {
+                <span class="text-secondary">Sin sesión activa</span>
+            }
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    // Restaura sesión y asistencia guardadas antes del primer render de contenido.
+    protected override async Task OnInitializedAsync()
+    {
+        Session.OnChange += StateHasChanged;
+        await Session.InitializeAsync();
+        await Attendance.InitializeAsync();
+    }
+
+    public void Dispose() => Session.OnChange -= StateHasChanged;
+}

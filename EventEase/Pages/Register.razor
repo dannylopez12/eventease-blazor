@@ -1,0 +1,93 @@
+@page "/registro"
+@using EventEase.Models
+@using EventEase.Services
+@inject AttendanceService Attendance
+@inject SessionState Session
+
+<PageTitle>Registro | EventEase</PageTitle>
+
+<h1>Formulario de registro</h1>
+<p class="text-secondary">Complete sus datos para inscribirse en un evento.</p>
+
+<EditForm Model="_model" OnValidSubmit="HandleValidSubmitAsync" FormName="registro">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="alert alert-danger" />
+
+    <div class="mb-3">
+        <label class="form-label" for="nombre">Nombre completo</label>
+        <InputText id="nombre" class="form-control" @bind-Value="_model.Nombre" />
+        <ValidationMessage For="() => _model.Nombre" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label" for="email">Correo electrónico</label>
+        <InputText id="email" type="email" class="form-control" @bind-Value="_model.Email" />
+        <ValidationMessage For="() => _model.Email" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label" for="telefono">Teléfono (opcional)</label>
+        <InputText id="telefono" class="form-control" @bind-Value="_model.Telefono" />
+        <ValidationMessage For="() => _model.Telefono" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label" for="evento">Evento</label>
+        <InputSelect id="evento" class="form-select" @bind-Value="_model.EventoId">
+            <option value="">-- Seleccione un evento --</option>
+            @foreach (var e in Attendance.Events)
+            {
+                <option value="@e.Id">@e.Nombre — @e.Fecha.ToString("dd/MM/yyyy") (@e.Lugar)</option>
+            }
+        </InputSelect>
+        <ValidationMessage For="() => _model.EventoId" />
+    </div>
+
+    <div class="form-check mb-3">
+        <InputCheckbox id="terminos" class="form-check-input" @bind-Value="_model.AceptaTerminos" />
+        <label class="form-check-label" for="terminos">Acepto los términos de participación</label>
+        <ValidationMessage For="() => _model.AceptaTerminos" />
+    </div>
+
+    <button type="submit" class="btn btn-primary" disabled="@_saving">
+        @(_saving ? "Registrando..." : "Registrarme")
+    </button>
+</EditForm>
+
+@if (_result is not null)
+{
+    <div class="alert @(_result.Success ? "alert-success" : "alert-danger") mt-3" role="alert">
+        @_result.Message
+        @if (_result.Success)
+        {
+            <a href="asistencia" class="alert-link ms-1">Ir al rastreador de asistencia</a>
+        }
+    </div>
+}
+
+@code {
+    private Attendee _model = new();
+    private RegistrationResult? _result;
+    private bool _saving;
+
+    private async Task HandleValidSubmitAsync()
+    {
+        _saving = true;
+        try
+        {
+            _result = Attendance.Register(_model);
+
+            if (_result.Success)
+            {
+                await Attendance.SaveAsync();
+                // El registro abre la sesión del usuario para el resto de la app.
+                await Session.SignInAsync(_model.Nombre, _model.Email);
+                _model = new Attendee { EventoId = _model.EventoId };
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}
